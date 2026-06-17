@@ -101,12 +101,16 @@ public class Main {
             if (parts.isEmpty()) continue;
 
             String outFile = null;
+            String errFile = null; // Added to track stderr redirection file
             List<String> cmd = new ArrayList<>();
 
             for (int i = 0; i < parts.size(); i++) {
                 String p = parts.get(i);
                 if (p.equals(">") || p.equals("1>")) {
                     outFile = parts.get(i + 1);
+                    i++;
+                } else if (p.equals("2>")) { // Detect stderr operator
+                    errFile = parts.get(i + 1);
                     i++;
                 } else {
                     cmd.add(p);
@@ -174,10 +178,11 @@ public class Main {
                         if (canon.exists() && canon.isDirectory()) {
                             cwd = canon;
                         } else {
-                            System.out.print("cd: " + cmd.get(1) + ": No such file or directory\n");
+                            // cd errors go to errFile if present, otherwise to the terminal
+                            write("cd: " + cmd.get(1) + ": No such file or directory\n", errFile);
                         }
                     } catch (Exception e) {
-                        System.out.print("cd: " + cmd.get(1) + ": No such file or directory\n");
+                        write("cd: " + cmd.get(1) + ": No such file or directory\n", errFile);
                     }
                 }
                 continue;
@@ -196,26 +201,29 @@ public class Main {
             }
 
             if (exe == null) {
-                write(command + ": command not found\n", null);
+                // Command not found error goes to errFile if present, otherwise to the terminal
+                write(command + ": command not found\n", errFile);
                 continue;
             }
 
-            // Keep the short program name as Arg #0
             List<String> finalCmd = new ArrayList<>();
             finalCmd.add(command); 
             finalCmd.addAll(cmd.subList(1, cmd.size()));
 
             ProcessBuilder pb = new ProcessBuilder(finalCmd);
-            
-            // Explicitly set the directory where the binary resides 
-            // so ProcessBuilder can find and run it
             pb.directory(exe.getParentFile()); 
 
+            // Handle standard output redirection
             if (outFile != null) {
                 pb.redirectOutput(new File(outFile));
-                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
             } else {
                 pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+            }
+
+            // Handle standard error redirection
+            if (errFile != null) {
+                pb.redirectError(new File(errFile));
+            } else {
                 pb.redirectError(ProcessBuilder.Redirect.INHERIT);
             }
 
