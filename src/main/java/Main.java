@@ -84,14 +84,14 @@ File cwd = new File(System.getProperty("user.dir"));
 
 while (true) {
 
-
+if (!in.hasNextLine()) return;
 String input = in.nextLine();
-if (input == null) return;
-System.out.print("$ ");
-System.out.flush();
 
 List<String> parts = parse(input);
-if (parts.isEmpty()) continue;
+if (parts.isEmpty()) {
+System.out.print("$ ");
+continue;
+}
 
 String outFile = null;
 List<String> cmd = new ArrayList<>();
@@ -107,7 +107,10 @@ cmd.add(p);
 }
 }
 
-if (cmd.isEmpty()) continue;
+if (cmd.isEmpty()) {
+System.out.print("$ ");
+continue;
+}
 
 String command = cmd.get(0);
 
@@ -119,25 +122,14 @@ for (int i = 1; i < cmd.size(); i++) {
 if (i > 1) sb.append(" ");
 sb.append(cmd.get(i));
 }
-if (outFile != null) {
-try (FileOutputStream fos = new FileOutputStream(outFile)) {
-fos.write(sb.toString().getBytes());
-}
-} else {
-System.out.println(sb);
-}
+write(sb.toString(), outFile);
+System.out.print("$ ");
 continue;
 }
 
 if (command.equals("pwd")) {
-String out = cwd.getAbsolutePath();
-if (outFile != null) {
-try (FileOutputStream fos = new FileOutputStream(outFile)) {
-fos.write(out.getBytes());
-}
-} else {
-System.out.println(out);
-}
+write(cwd.getAbsolutePath(), outFile);
+System.out.print("$ ");
 continue;
 }
 
@@ -160,14 +152,8 @@ break;
 if (result.isEmpty()) result = arg + ": not found";
 }
 }
-
-if (outFile != null) {
-try (FileOutputStream fos = new FileOutputStream(outFile)) {
-fos.write(result.getBytes());
-}
-} else {
-System.out.println(result);
-}
+write(result, outFile);
+System.out.print("$ ");
 continue;
 }
 
@@ -187,6 +173,8 @@ else System.out.println("cd: " + cmd.get(1) + ": No such file or directory");
 System.out.println("cd: " + cmd.get(1) + ": No such file or directory");
 }
 }
+
+System.out.print("$ ");
 continue;
 }
 
@@ -204,6 +192,7 @@ break;
 
 if (exe == null) {
 System.out.println(input + ": command not found");
+System.out.print("$ ");
 continue;
 }
 
@@ -214,7 +203,7 @@ finalCmd.addAll(cmd.subList(1, cmd.size()));
 ProcessBuilder pb = new ProcessBuilder(finalCmd);
 
 if (outFile != null) {
-pb.redirectOutput(ProcessBuilder.Redirect.to(new File(outFile)));
+pb.redirectOutput(new File(outFile));
 pb.redirectErrorStream(true);
 } else {
 pb.inheritIO();
@@ -222,6 +211,18 @@ pb.inheritIO();
 
 Process p = pb.start();
 p.waitFor();
+
+System.out.print("$ ");
+}
+}
+
+static void write(String s, String file) throws Exception {
+if (file == null) {
+System.out.println(s);
+} else {
+try (FileOutputStream fos = new FileOutputStream(file)) {
+fos.write(s.getBytes());
+}
 }
 }
 }
