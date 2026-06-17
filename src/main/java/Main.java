@@ -84,14 +84,11 @@ File cwd = new File(System.getProperty("user.dir"));
 
 while (true) {
 
-//System.out.print("$ ");
 
-String input;
-try {
-input = in.nextLine();
-} catch (Exception e) {
-return;
-}
+String input = in.nextLine();
+if (input == null) return;
+System.out.print("$ ");
+System.out.flush();
 
 List<String> parts = parse(input);
 if (parts.isEmpty()) continue;
