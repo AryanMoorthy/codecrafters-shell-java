@@ -15,21 +15,6 @@ public class Main {
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
 
-            if (c == '\'' && !inDouble) {
-                inSingle = !inSingle;
-                continue;
-            }
-
-            if (c == '"' && !inSingle) {
-                if (inDouble) {
-                    inDouble = false;
-                    escape = false;
-                } else {
-                    inDouble = true;
-                }
-                continue;
-            }
-
             if (inSingle) {
                 cur.append(c);
                 continue;
@@ -37,7 +22,11 @@ public class Main {
 
             if (inDouble) {
                 if (escape) {
-                    cur.append(c);
+                    if (c == '"' || c == '\\') {
+                        cur.append(c);
+                    } else {
+                        cur.append(c);
+                    }
                     escape = false;
                     continue;
                 }
@@ -64,6 +53,16 @@ public class Main {
 
             if (c == '\\') {
                 escape = true;
+                continue;
+            }
+
+            if (c == '\'') {
+                inSingle = !inSingle;
+                continue;
+            }
+
+            if (c == '"') {
+                inDouble = true;
                 continue;
             }
 
