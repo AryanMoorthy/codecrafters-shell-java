@@ -14,17 +14,18 @@ public class Main {
 
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
-
             if (c == '\'' && !inDouble) {
                 inSingle = !inSingle;
                 continue;
             }
-
+            if (c == '"' && !inSingle) {
+                inDouble = !inDouble;
+                continue;
+            }
             if (inSingle) {
                 cur.append(c);
                 continue;
             }
-
             if (inDouble) {
                 if (escape) {
                     if (c == '"' || c == '\\') cur.append(c);
@@ -38,15 +39,11 @@ public class Main {
                     continue;
                 }
 
-                if (c == '"') {
-                    inDouble = false;
-                    continue;
-                }
-
                 cur.append(c);
                 continue;
             }
 
+            // outside quotes
             if (escape) {
                 cur.append(c);
                 escape = false;
@@ -55,11 +52,6 @@ public class Main {
 
             if (c == '\\') {
                 escape = true;
-                continue;
-            }
-
-            if (c == '"') {
-                inDouble = true;
                 continue;
             }
 
@@ -80,8 +72,8 @@ public class Main {
     }
 
     void main() {
-
         Scanner in = new Scanner(System.in);
+
         Set<String> builtins = Set.of("echo", "exit", "type", "pwd", "cd");
 
         File cwd = new File(System.getProperty("user.dir"));
@@ -187,8 +179,7 @@ public class Main {
                 System.out.println(input + ": command not found");
             } else {
                 try {
-                    List<String> cmd = new ArrayList<>(parts);
-                    ProcessBuilder pb = new ProcessBuilder(cmd);
+                    ProcessBuilder pb = new ProcessBuilder(parts);
                     pb.inheritIO();
                     Process p = pb.start();
                     p.waitFor();
