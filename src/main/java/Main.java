@@ -22,22 +22,18 @@ public class Main {
 
             if (inDouble) {
                 if (escape) {
-                    if (c == '"' || c == '\\') cur.append(c);
-                    else cur.append(c);
+                    cur.append(c);
                     escape = false;
                     continue;
                 }
-
                 if (c == '\\') {
                     escape = true;
                     continue;
                 }
-
                 if (c == '"') {
                     inDouble = false;
                     continue;
                 }
-
                 cur.append(c);
                 continue;
             }
@@ -79,6 +75,16 @@ public class Main {
         return args;
     }
 
+    static void write(String s, String file) throws IOException {
+        if (file != null) {
+            try (FileOutputStream fos = new FileOutputStream(file)) {
+                fos.write(s.getBytes());
+            }
+        } else {
+            System.out.print(s);
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         Scanner in = new Scanner(System.in);
 
@@ -87,7 +93,6 @@ public class Main {
 
         while (true) {
             System.out.print("$ ");
-            System.out.flush();
 
             if (!in.hasNextLine()) return;
             String input = in.nextLine();
@@ -100,7 +105,6 @@ public class Main {
 
             for (int i = 0; i < parts.size(); i++) {
                 String p = parts.get(i);
-
                 if (p.equals(">") || p.equals("1>")) {
                     outFile = parts.get(i + 1);
                     i++;
@@ -121,19 +125,17 @@ public class Main {
                     if (i > 1) sb.append(" ");
                     sb.append(cmd.get(i));
                 }
-
-                writeOutput(sb.toString(), outFile);
+                write(sb.toString(), outFile);
                 continue;
             }
 
             if (command.equals("pwd")) {
-                writeOutput(cwd.getAbsolutePath(), outFile);
+                write(cwd.getAbsolutePath(), outFile);
                 continue;
             }
 
             if (command.equals("type")) {
                 String result = "";
-
                 if (cmd.size() > 1) {
                     String arg = cmd.get(1);
 
@@ -154,15 +156,13 @@ public class Main {
                         if (result.isEmpty()) result = arg + ": not found";
                     }
                 }
-
-                writeOutput(result, outFile);
+                write(result, outFile);
                 continue;
             }
 
             if (command.equals("cd")) {
                 if (cmd.size() > 1) {
                     String arg = cmd.get(1);
-
                     if (arg.equals("~")) arg = System.getenv("HOME");
 
                     File target = new File(arg);
@@ -173,10 +173,10 @@ public class Main {
                         if (canon.exists() && canon.isDirectory()) {
                             cwd = canon;
                         } else {
-                            System.out.println("cd: " + cmd.get(1) + ": No such file or directory");
+                            System.out.print("cd: " + cmd.get(1) + ": No such file or directory");
                         }
                     } catch (Exception e) {
-                        System.out.println("cd: " + cmd.get(1) + ": No such file or directory");
+                        System.out.print("cd: " + cmd.get(1) + ": No such file or directory");
                     }
                 }
                 continue;
@@ -195,7 +195,7 @@ public class Main {
             }
 
             if (exe == null) {
-                System.out.println(input + ": command not found");
+                write(input + ": command not found", null);
                 continue;
             }
 
@@ -215,17 +215,6 @@ public class Main {
 
             Process p = pb.start();
             p.waitFor();
-        }
-    }
-
-    static void writeOutput(String content, String outFile) throws IOException {
-        if (outFile != null) {
-            try (FileOutputStream fos = new FileOutputStream(outFile)) {
-                fos.write(content.getBytes());
-            }
-        } else {
-            System.out.print(content);
-            System.out.println();
         }
     }
 }
