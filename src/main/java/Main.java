@@ -204,7 +204,14 @@ public class Main {
             finalCmd.addAll(cmd.subList(1, cmd.size()));
 
             ProcessBuilder pb = new ProcessBuilder(finalCmd);
-            pb.inheritIO();
+
+            if (outFile != null) {
+                pb.redirectOutput(new File(outFile));
+                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+            } else {
+                pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+            }
 
             Process p = pb.start();
             p.waitFor();
