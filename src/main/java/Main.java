@@ -10,9 +10,21 @@ public class Main {
 
         boolean inSingle = false;
         boolean inDouble = false;
+        boolean escape = false;
 
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
+
+            if (escape) {
+                cur.append(c);
+                escape = false;
+                continue;
+            }
+
+            if (!inSingle && !inDouble && c == '\\') {
+                escape = true;
+                continue;
+            }
 
             if (c == '\'' && !inDouble) {
                 inSingle = !inSingle;
@@ -28,9 +40,7 @@ public class Main {
             }
         }
 
-        if (cur.length() > 0) {
-            args.add(cur.toString());
-        }
+        if (cur.length() > 0) args.add(cur.toString());
 
         return args;
     }
@@ -59,7 +69,7 @@ public class Main {
                         if (i > 1) sb.append(" ");
                         sb.append(parts.get(i));
                     }
-                    System.out.println(sb.toString());
+                    System.out.println(sb);
                 } else {
                     System.out.println();
                 }
@@ -137,6 +147,7 @@ public class Main {
                     try {
                         List<String> cmd = new ArrayList<>();
                         cmd.add(command);
+
                         for (int i = 1; i < parts.size(); i++) {
                             cmd.add(parts.get(i));
                         }
