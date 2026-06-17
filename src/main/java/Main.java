@@ -185,16 +185,6 @@ public class Main {
                 }
             }
             return result + "\n";
-        } else if (command.equals("jobs")) {
-            StringBuilder sb = new StringBuilder();
-            int numJobs = activeJobs.size();
-            for (int i = 0; i < numJobs; i++) {
-                Job j = activeJobs.get(i);
-                String marker = (i == numJobs - 1) ? "+" : ((i == numJobs - 2) ? "-" : " ");
-                String formattedStatus = String.format("%-24s", j.status);
-                sb.append("[").append(j.id).append("]").append(marker).append("  ").append(formattedStatus).append(j.rawCmd).append("\n");
-            }
-            return sb.toString();
         }
         return "";
     }
@@ -250,6 +240,35 @@ public class Main {
         }
 
         if (builtins.contains(command)) {
+            if (command.equals("jobs")) {
+                for (Job j : activeJobs) {
+                    if (!j.process.isAlive()) {
+                        j.status = "Done";
+                    }
+                }
+                StringBuilder sb = new StringBuilder();
+                int numJobs = activeJobs.size();
+                List<Job> nextJobsList = new ArrayList<>();
+
+                for (int i = 0; i < numJobs; i++) {
+                    Job j = activeJobs.get(i);
+                    String marker = (i == numJobs - 1) ? "+" : ((i == numJobs - 2) ? "-" : " ");
+                    String formattedStatus = String.format("%-24s", j.status);
+                    String displayCmd = j.rawCmd;
+                    if (j.status.equals("Done") && displayCmd.endsWith(" &")) {
+                        displayCmd = displayCmd.substring(0, displayCmd.length() - 2);
+                    }
+                    sb.append("[").append(j.id).append("]").append(marker).append("  ").append(formattedStatus).append(displayCmd).append("\n");
+                    if (j.process.isAlive()) {
+                        nextJobsList.add(j);
+                    }
+                }
+                activeJobs.clear();
+                activeJobs.addAll(nextJobsList);
+                write(sb.toString(), outFile, outAppend);
+                return;
+            }
+
             String outputData = runBuiltinToString(cmd, builtins, cwd, activeJobs);
             if (command.equals("cd") && cmd.size() > 1) {
                 String arg = cmd.get(1);
