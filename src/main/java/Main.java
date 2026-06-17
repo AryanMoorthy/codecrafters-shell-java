@@ -7,6 +7,8 @@ public class Main {
         Scanner in = new Scanner(System.in);
         Set<String> builtins = Set.of("echo", "exit", "type", "pwd", "cd");
 
+        File cwd = new File(System.getProperty("user.dir"));
+
         while (true) {
             System.out.print("$ ");
             String input = in.nextLine();
@@ -48,19 +50,25 @@ public class Main {
                     }
                 }
             } else if (command.equals("pwd")) {
-                System.out.println(System.getProperty("user.dir"));
+                System.out.println(cwd.getAbsolutePath());
             } else if (command.equals("cd")) {
                 if (parts.length > 1) {
-                    String dir = parts[1];
+                    File target = new File(parts[1]);
 
-                    if (dir.startsWith("/")) {
-                        File file = new File(dir);
+                    if (!target.isAbsolute()) {
+                        target = new File(cwd, parts[1]);
+                    }
 
-                        if (file.exists() && file.isDirectory()) {
-                            System.setProperty("user.dir", file.getAbsolutePath());
+                    try {
+                        File canonical = target.getCanonicalFile();
+
+                        if (canonical.exists() && canonical.isDirectory()) {
+                            cwd = canonical;
                         } else {
-                            System.out.println("cd: " + dir + ": No such file or directory");
+                            System.out.println("cd: " + parts[1] + ": No such file or directory");
                         }
+                    } catch (IOException e) {
+                        System.out.println("cd: " + parts[1] + ": No such file or directory");
                     }
                 }
             } else {
