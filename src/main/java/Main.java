@@ -75,9 +75,21 @@ if (cur.length() > 0) args.add(cur.toString());
 return args;
 }
 
+static File findExe(String command) {
+String path = System.getenv("PATH");
+String[] dirs = path.split(File.pathSeparator);
+
+for (String dir : dirs) {
+File f = new File(dir, command);
+if (f.exists() && f.isFile() && f.canExecute()) {
+return f;
+}
+}
+return null;
+}
+
 public static void main(String[] args) throws Exception {
 Scanner in = new Scanner(System.in);
-
 Set<String> builtins = Set.of("echo", "exit", "type", "pwd", "cd");
 File cwd = new File(System.getProperty("user.dir"));
 
@@ -92,11 +104,11 @@ List<String> parts = parse(input);
 if (parts.isEmpty()) continue;
 
 String outFile = null;
-
 List<String> cmd = new ArrayList<>();
 
 for (int i = 0; i < parts.size(); i++) {
 String p = parts.get(i);
+
 if (p.equals(">") || p.equals("1>")) {
 outFile = parts.get(i + 1);
 i++;
@@ -111,74 +123,37 @@ String command = cmd.get(0);
 
 if (command.equals("exit")) return;
 
+String output = null;
+
 if (command.equals("echo")) {
 StringBuilder sb = new StringBuilder();
 for (int i = 1; i < cmd.size(); i++) {
 if (i > 1) sb.append(" ");
 sb.append(cmd.get(i));
 }
-
-if (outFile != null) {
-try (FileOutputStream fos = new FileOutputStream(outFile)) {
-fos.write(sb.toString().getBytes());
-}
-} else {
-System.out.println(sb);
-}
-continue;
+output = sb.toString();
 }
 
-if (command.equals("pwd")) {
-String out = cwd.getAbsolutePath();
-if (outFile != null) {
-try (FileOutputStream fos = new FileOutputStream(outFile)) {
-fos.write(out.getBytes());
-}
-} else {
-System.out.println(out);
-}
-continue;
+else if (command.equals("pwd")) {
+output = cwd.getAbsolutePath();
 }
 
-if (command.equals("type")) {
-String result = "";
-
+else if (command.equals("type")) {
 if (cmd.size() > 1) {
 String arg = cmd.get(1);
-
-if (builtins.contains(arg)) result = arg + " is a shell builtin";
-else {
-String path = System.getenv("PATH");
-String[] dirs = path.split(File.pathSeparator);
-
-boolean found = false;
-for (String dir : dirs) {
-File f = new File(dir, arg);
-if (f.exists() && f.isFile() && f.canExecute()) {
-result = arg + " is " + f.getAbsolutePath();
-found = true;
-break;
-}
-}
-
-if (!found) result = arg + ": not found";
-}
-}
-
-if (outFile != null) {
-try (FileOutputStream fos = new FileOutputStream(outFile)) {
-fos.write(result.getBytes());
-}
+if (builtins.contains(arg)) {
+output = arg + " is a shell builtin";
 } else {
-System.out.println(result);
+File f = findExe(arg);
+if (f != null) output = arg + " is " + f.getAbsolutePath();
+else output = arg + ": not found";
 }
-continue;
+}
 }
 
-if (command.equals("cd")) {
+else if (command.equals("cd")) {
 if (cmd.size() > 1) {
 String arg = cmd.get(1);
-
 if (arg.equals("~")) arg = System.getenv("HOME");
 
 File target = new File(arg);
@@ -186,8 +161,11 @@ if (!target.isAbsolute()) target = new File(cwd, arg);
 
 try {
 File canon = target.getCanonicalFile();
-if (canon.exists() && canon.isDirectory()) cwd = canon;
-else System.out.println("cd: " + cmd.get(1) + ": No such file or directory");
+if (canon.exists() && canon.isDirectory()) {
+cwd = canon;
+} else {
+System.out.println("cd: " + cmd.get(1) + ": No such file or directory");
+}
 } catch (Exception e) {
 System.out.println("cd: " + cmd.get(1) + ": No such file or directory");
 }
@@ -195,21 +173,14 @@ System.out.println("cd: " + cmd.get(1) + ": No such file or directory");
 continue;
 }
 
-String path = System.getenv("PATH");
-String[] dirs = path.split(File.pathSeparator);
-
-File exe = null;
-for (String dir : dirs) {
-File f = new File(dir, command);
-if (f.exists() && f.isFile() && f.canExecute()) {
-exe = f;
-break;
-}
-}
+else {
+File exe = findExe(command);
 
 if (exe == null) {
 System.out.println(input + ": command not found");
-} else {
+continue;
+}
+
 List<String> finalCmd = new ArrayList<>();
 finalCmd.add(exe.getAbsolutePath());
 finalCmd.addAll(cmd.subList(1, cmd.size()));
@@ -220,11 +191,25 @@ if (outFile != null) {
 pb.redirectOutput(new File(outFile));
 pb.redirectError(ProcessBuilder.Redirect.INHERIT);
 } else {
-pb.inheritIO();
+pb.redirectError(ProcessBuilder.Redirect.INHERIT);
 }
 
+try {
 Process p = pb.start();
 p.waitFor();
+} catch (Exception e) {
+e.printStackTrace();
+}
+
+continue;
+}
+
+if (outFile != null) {
+try (FileOutputStream fos = new FileOutputStream(outFile)) {
+fos.write(output.getBytes());
+}
+} else {
+System.out.println(output);
 }
 }
 }
