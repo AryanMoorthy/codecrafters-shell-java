@@ -83,6 +83,7 @@ Set<String> builtins = Set.of("echo", "exit", "type", "pwd", "cd");
 File cwd = new File(System.getProperty("user.dir"));
 
 while (true) {
+
 System.out.print("$ ");
 
 String input;
@@ -147,22 +148,19 @@ if (command.equals("type")) {
 String result = "";
 if (cmd.size() > 1) {
 String arg = cmd.get(1);
-if (builtins.contains(arg)) {
-result = arg + " is a shell builtin";
-} else {
+if (builtins.contains(arg)) result = arg + " is a shell builtin";
+else {
 String path = System.getenv("PATH");
 String[] dirs = path.split(File.pathSeparator);
 
-boolean found = false;
 for (String dir : dirs) {
 File f = new File(dir, arg);
 if (f.exists() && f.isFile() && f.canExecute()) {
 result = arg + " is " + f.getAbsolutePath();
-found = true;
 break;
 }
 }
-if (!found) result = arg + ": not found";
+if (result.isEmpty()) result = arg + ": not found";
 }
 }
 
@@ -186,11 +184,8 @@ if (!target.isAbsolute()) target = new File(cwd, arg);
 
 try {
 File canon = target.getCanonicalFile();
-if (canon.exists() && canon.isDirectory()) {
-cwd = canon;
-} else {
-System.out.println("cd: " + cmd.get(1) + ": No such file or directory");
-}
+if (canon.exists() && canon.isDirectory()) cwd = canon;
+else System.out.println("cd: " + cmd.get(1) + ": No such file or directory");
 } catch (Exception e) {
 System.out.println("cd: " + cmd.get(1) + ": No such file or directory");
 }
@@ -222,8 +217,8 @@ finalCmd.addAll(cmd.subList(1, cmd.size()));
 ProcessBuilder pb = new ProcessBuilder(finalCmd);
 
 if (outFile != null) {
-pb.redirectOutput(new File(outFile));
-pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+pb.redirectOutput(ProcessBuilder.Redirect.to(new File(outFile)));
+pb.redirectErrorStream(true);
 } else {
 pb.inheritIO();
 }
