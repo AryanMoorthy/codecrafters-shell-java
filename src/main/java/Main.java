@@ -125,13 +125,13 @@ public class Main {
                     if (i > 1) sb.append(" ");
                     sb.append(cmd.get(i));
                 }
-                sb.append("\n"); // Appends newline after echo arguments
+                sb.append("\n");
                 write(sb.toString(), outFile);
                 continue;
             }
 
             if (command.equals("pwd")) {
-                write(cwd.getAbsolutePath() + "\n", outFile); // Appends newline after path
+                write(cwd.getAbsolutePath() + "\n", outFile);
                 continue;
             }
 
@@ -157,7 +157,7 @@ public class Main {
                         if (result.isEmpty()) result = arg + ": not found";
                     }
                 }
-                write(result + "\n", outFile); // Appends newline after type description
+                write(result + "\n", outFile);
                 continue;
             }
 
@@ -196,15 +196,20 @@ public class Main {
             }
 
             if (exe == null) {
-                write(command + ": command not found\n", null); // Appends newline for invalid command output
+                write(command + ": command not found\n", null);
                 continue;
             }
 
+            // Keep the short program name as Arg #0
             List<String> finalCmd = new ArrayList<>();
-            finalCmd.add(exe.getAbsolutePath());
+            finalCmd.add(command); 
             finalCmd.addAll(cmd.subList(1, cmd.size()));
 
             ProcessBuilder pb = new ProcessBuilder(finalCmd);
+            
+            // Explicitly set the directory where the binary resides 
+            // so ProcessBuilder can find and run it
+            pb.directory(exe.getParentFile()); 
 
             if (outFile != null) {
                 pb.redirectOutput(new File(outFile));
