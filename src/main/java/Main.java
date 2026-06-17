@@ -125,12 +125,13 @@ public class Main {
                     if (i > 1) sb.append(" ");
                     sb.append(cmd.get(i));
                 }
+                sb.append("\n"); // Appends newline after echo arguments
                 write(sb.toString(), outFile);
                 continue;
             }
 
             if (command.equals("pwd")) {
-                write(cwd.getAbsolutePath(), outFile);
+                write(cwd.getAbsolutePath() + "\n", outFile); // Appends newline after path
                 continue;
             }
 
@@ -156,7 +157,7 @@ public class Main {
                         if (result.isEmpty()) result = arg + ": not found";
                     }
                 }
-                write(result, outFile);
+                write(result + "\n", outFile); // Appends newline after type description
                 continue;
             }
 
@@ -173,10 +174,10 @@ public class Main {
                         if (canon.exists() && canon.isDirectory()) {
                             cwd = canon;
                         } else {
-                            System.out.print("cd: " + cmd.get(1) + ": No such file or directory");
+                            System.out.print("cd: " + cmd.get(1) + ": No such file or directory\n");
                         }
                     } catch (Exception e) {
-                        System.out.print("cd: " + cmd.get(1) + ": No such file or directory");
+                        System.out.print("cd: " + cmd.get(1) + ": No such file or directory\n");
                     }
                 }
                 continue;
@@ -195,7 +196,7 @@ public class Main {
             }
 
             if (exe == null) {
-                write(input + ": command not found", null);
+                write(command + ": command not found\n", null); // Appends newline for invalid command output
                 continue;
             }
 
