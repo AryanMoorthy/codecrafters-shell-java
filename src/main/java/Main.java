@@ -75,6 +75,16 @@ if (cur.length() > 0) args.add(cur.toString());
 return args;
 }
 
+static void write(String s, String file) throws Exception {
+if (file == null) {
+System.out.println(s);
+} else {
+try (FileOutputStream fos = new FileOutputStream(file)) {
+fos.write(s.getBytes());
+}
+}
+}
+
 public static void main(String[] args) throws Exception {
 
 Scanner in = new Scanner(System.in);
@@ -84,14 +94,13 @@ File cwd = new File(System.getProperty("user.dir"));
 
 while (true) {
 
+System.out.print("$ ");
+
 if (!in.hasNextLine()) return;
 String input = in.nextLine();
 
 List<String> parts = parse(input);
-if (parts.isEmpty()) {
-System.out.print("$ ");
-continue;
-}
+if (parts.isEmpty()) continue;
 
 String outFile = null;
 List<String> cmd = new ArrayList<>();
@@ -107,10 +116,7 @@ cmd.add(p);
 }
 }
 
-if (cmd.isEmpty()) {
-System.out.print("$ ");
-continue;
-}
+if (cmd.isEmpty()) continue;
 
 String command = cmd.get(0);
 
@@ -123,13 +129,11 @@ if (i > 1) sb.append(" ");
 sb.append(cmd.get(i));
 }
 write(sb.toString(), outFile);
-System.out.print("$ ");
 continue;
 }
 
 if (command.equals("pwd")) {
 write(cwd.getAbsolutePath(), outFile);
-System.out.print("$ ");
 continue;
 }
 
@@ -153,7 +157,6 @@ if (result.isEmpty()) result = arg + ": not found";
 }
 }
 write(result, outFile);
-System.out.print("$ ");
 continue;
 }
 
@@ -174,7 +177,6 @@ System.out.println("cd: " + cmd.get(1) + ": No such file or directory");
 }
 }
 
-System.out.print("$ ");
 continue;
 }
 
@@ -192,7 +194,6 @@ break;
 
 if (exe == null) {
 System.out.println(input + ": command not found");
-System.out.print("$ ");
 continue;
 }
 
@@ -211,18 +212,6 @@ pb.inheritIO();
 
 Process p = pb.start();
 p.waitFor();
-
-System.out.print("$ ");
-}
-}
-
-static void write(String s, String file) throws Exception {
-if (file == null) {
-System.out.println(s);
-} else {
-try (FileOutputStream fos = new FileOutputStream(file)) {
-fos.write(s.getBytes());
-}
 }
 }
 }
