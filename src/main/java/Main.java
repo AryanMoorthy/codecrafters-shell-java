@@ -53,10 +53,16 @@ public class Main {
                 System.out.println(cwd.getAbsolutePath());
             } else if (command.equals("cd")) {
                 if (parts.length > 1) {
-                    File target = new File(parts[1]);
+                    String arg = parts[1];
+
+                    if (arg.equals("~")) {
+                        arg = System.getenv("HOME");
+                    }
+
+                    File target = new File(arg);
 
                     if (!target.isAbsolute()) {
-                        target = new File(cwd, parts[1]);
+                        target = new File(cwd, arg);
                     }
 
                     try {
