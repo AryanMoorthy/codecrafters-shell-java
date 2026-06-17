@@ -158,6 +158,47 @@ public class Main {
         return null;
     }
 
+    static String runBuiltinToString(List<String> cmd, Set<String> builtins, File cwd, List<Job> activeJobs) throws Exception {
+        String command = cmd.get(0);
+        if (command.equals("echo")) {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 1; i < cmd.size(); i++) {
+                if (i > 1) sb.append(" ");
+                sb.append(cmd.get(i));
+            }
+            sb.append("\n");
+            return sb.toString();
+        } else if (command.equals("pwd")) {
+            return cwd.getAbsolutePath() + "\n";
+        } else if (command.equals("type")) {
+            String result = "";
+            if (cmd.size() > 1) {
+                String arg = cmd.get(1);
+                if (builtins.contains(arg)) {
+                    result = arg + " is a shell builtin";
+                } else {
+                    File f = findExecutable(arg);
+                    if (f != null) {
+                        result = arg + " is " + f.getAbsolutePath();
+                    }
+                    if (result.isEmpty()) result = arg + ": not found";
+                }
+            }
+            return result + "\n";
+        } else if (command.equals("jobs")) {
+            StringBuilder sb = new StringBuilder();
+            int numJobs = activeJobs.size();
+            for (int i = 0; i < numJobs; i++) {
+                Job j = activeJobs.get(i);
+                String marker = (i == numJobs - 1) ? "+" : ((i == numJobs - 2) ? "-" : " ");
+                String formattedStatus = String.format("%-24s", j.status);
+                sb.append("[").append(j.id).append("]").append(marker).append("  ").append(formattedStatus).append(j.rawCmd).append("\n");
+            }
+            return sb.toString();
+        }
+        return "";
+    }
+
     static void executeSingleCommand(List<String> parts, String input, File cwd, List<Job> activeJobs, Set<String> builtins, boolean isBackground) throws Exception {
         String outFile = null;
         boolean outAppend = false;
@@ -197,10 +238,8 @@ public class Main {
             }
             if (!errAppend) {
                 new FileOutputStream(f).close();
-            } else {
-                if (!f.exists()) {
-                    f.createNewFile();
-                }
+            } else if (!f.exists()) {
+                f.createNewFile();
             }
         }
 
@@ -210,88 +249,13 @@ public class Main {
             System.exit(0);
         }
 
-        if (command.equals("jobs")) {
-            StringBuilder sb = new StringBuilder();
-            int numJobs = activeJobs.size();
-            List<Job> nextJobsList = new ArrayList<>();
-
-            for (int i = 0; i < numJobs; i++) {
-                Job j = activeJobs.get(i);
-                boolean isAlive = j.process.isAlive();
-                
-                if (!isAlive && j.status.equals("Running")) {
-                    j.status = "Done";
-                }
-
-                String marker = " ";
-                if (i == numJobs - 1) {
-                    marker = "+";
-                } else if (i == numJobs - 2) {
-                    marker = "-";
-                }
-
-                String formattedStatus = String.format("%-24s", j.status);
-                String displayCmd = j.rawCmd;
-                if (j.status.equals("Done") && displayCmd.endsWith(" &")) {
-                    displayCmd = displayCmd.substring(0, displayCmd.length() - 2);
-                }
-
-                sb.append("[").append(j.id).append("]").append(marker).append("  ").append(formattedStatus).append(displayCmd).append("\n");
-
-                if (isAlive) {
-                    nextJobsList.add(j);
-                }
-            }
-
-            activeJobs.clear();
-            activeJobs.addAll(nextJobsList);
-            write(sb.toString(), outFile, outAppend);
-            return;
-        }
-
-        if (command.equals("echo")) {
-            StringBuilder sb = new StringBuilder();
-            for (int i = 1; i < cmd.size(); i++) {
-                if (i > 1) sb.append(" ");
-                sb.append(cmd.get(i));
-            }
-            sb.append("\n");
-            write(sb.toString(), outFile, outAppend);
-            return;
-        }
-
-        if (command.equals("pwd")) {
-            write(cwd.getAbsolutePath() + "\n", outFile, outAppend);
-            return;
-        }
-
-        if (command.equals("type")) {
-            String result = "";
-            if (cmd.size() > 1) {
-                String arg = cmd.get(1);
-
-                if (builtins.contains(arg)) {
-                    result = arg + " is a shell builtin";
-                } else {
-                    File f = findExecutable(arg);
-                    if (f != null) {
-                        result = arg + " is " + f.getAbsolutePath();
-                    }
-                    if (result.isEmpty()) result = arg + ": not found";
-                }
-            }
-            write(result + "\n", outFile, outAppend);
-            return;
-        }
-
-        if (command.equals("cd")) {
-            if (cmd.size() > 1) {
+        if (builtins.contains(command)) {
+            String outputData = runBuiltinToString(cmd, builtins, cwd, activeJobs);
+            if (command.equals("cd") && cmd.size() > 1) {
                 String arg = cmd.get(1);
                 if (arg.equals("~")) arg = System.getenv("HOME");
-
                 File target = new File(arg);
                 if (!target.isAbsolute()) target = new File(cwd, arg);
-
                 try {
                     File canon = target.getCanonicalFile();
                     if (canon.exists() && canon.isDirectory()) {
@@ -302,7 +266,9 @@ public class Main {
                 } catch (Exception e) {
                     write("cd: " + cmd.get(1) + ": No such file or directory\n", errFile, errAppend);
                 }
+                return;
             }
+            write(outputData, outFile, outAppend);
             return;
         }
 
@@ -363,7 +329,6 @@ public class Main {
             while (assignedIds.contains(nextJobId)) {
                 nextJobId++;
             }
-
             System.out.println("[" + nextJobId + "] " + p.pid());
             String backgroundCommandString = input.trim();
             if (!backgroundCommandString.endsWith("&")) {
@@ -376,7 +341,7 @@ public class Main {
         }
     }
 
-    static void executePipeline(List<String> leftParts, List<String> rightParts) throws Exception {
+    static void executePipeline(List<String> leftParts, List<String> rightParts, Set<String> builtins, File cwd, List<Job> activeJobs) throws Exception {
         List<String> leftCmd = new ArrayList<>();
         for (String p : leftParts) {
             if (p.equals(">") || p.equals("1>") || p.equals(">>") || p.equals("1>>") || p.equals("2>") || p.equals("2>>")) {
@@ -401,6 +366,81 @@ public class Main {
             } else {
                 rightCmd.add(p);
             }
+        }
+
+        boolean leftBuiltin = builtins.contains(leftCmd.get(0));
+        boolean rightBuiltin = builtins.contains(rightCmd.get(0));
+
+        if (leftBuiltin && rightBuiltin) {
+            String leftOutput = runBuiltinToString(leftCmd, builtins, cwd, activeJobs);
+            ByteArrayInputStream fakeIn = new ByteArrayInputStream(leftOutput.getBytes());
+            InputStream originalIn = System.in;
+            System.setIn(fakeIn);
+            String rightOutput = runBuiltinToString(rightCmd, builtins, cwd, activeJobs);
+            System.setIn(originalIn);
+            write(rightOutput, rightOutFile, rightOutAppend);
+            return;
+        }
+
+        if (leftBuiltin) {
+            String leftOutput = runBuiltinToString(leftCmd, builtins, cwd, activeJobs);
+            File rightExe = findExecutable(rightCmd.get(0));
+            if (rightExe == null) {
+                System.out.print(rightCmd.get(0) + ": command not found\n");
+                return;
+            }
+            ProcessBuilder rightPb = new ProcessBuilder(rightCmd);
+            rightPb.directory(rightExe.getParentFile());
+            if (rightOutFile != null) {
+                File out = new File(rightOutFile);
+                if (out.getParentFile() != null) out.getParentFile().mkdirs();
+                if (rightOutAppend) rightPb.redirectOutput(ProcessBuilder.Redirect.appendTo(out));
+                else rightPb.redirectOutput(ProcessBuilder.Redirect.to(out));
+            } else {
+                rightPb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+            }
+            rightPb.redirectError(ProcessBuilder.Redirect.INHERIT);
+            rightPb.redirectInput(ProcessBuilder.Redirect.PIPE);
+
+            Process rightProc = rightPb.start();
+            try (OutputStream os = rightProc.getOutputStream()) {
+                os.write(leftOutput.getBytes());
+                os.flush();
+            }
+            rightProc.waitFor();
+            return;
+        }
+
+        if (rightBuiltin) {
+            File leftExe = findExecutable(leftCmd.get(0));
+            if (leftExe == null) {
+                System.out.print(leftCmd.get(0) + ": command not found\n");
+                return;
+            }
+            ProcessBuilder leftPb = new ProcessBuilder(leftCmd);
+            leftPb.directory(leftExe.getParentFile());
+            leftPb.redirectInput(ProcessBuilder.Redirect.INHERIT);
+            leftPb.redirectError(ProcessBuilder.Redirect.INHERIT);
+            leftPb.redirectOutput(ProcessBuilder.Redirect.PIPE);
+
+            Process leftProc = leftPb.start();
+            ByteArrayOutputStream leftBuffer = new ByteArrayOutputStream();
+            try (InputStream is = leftProc.getInputStream()) {
+                byte[] buffer = new byte[4096];
+                int read;
+                while ((read = is.read(buffer)) != -1) {
+                    leftBuffer.write(buffer, 0, read);
+                }
+            }
+            leftProc.waitFor();
+
+            ByteArrayInputStream fakeIn = new ByteArrayInputStream(leftBuffer.toByteArray());
+            InputStream originalIn = System.in;
+            System.setIn(fakeIn);
+            String rightOutput = runBuiltinToString(rightCmd, builtins, cwd, activeJobs);
+            System.setIn(originalIn);
+            write(rightOutput, rightOutFile, rightOutAppend);
+            return;
         }
 
         File leftExe = findExecutable(leftCmd.get(0));
@@ -485,7 +525,7 @@ public class Main {
                 List<String> leftParts = parts.subList(0, pipeIndex);
                 List<String> rightParts = parts.subList(pipeIndex + 1, parts.size());
                 if (!leftParts.isEmpty() && !rightParts.isEmpty()) {
-                    executePipeline(leftParts, rightParts);
+                    executePipeline(leftParts, rightParts, builtins, cwd, activeJobs);
                 }
             } else {
                 executeSingleCommand(parts, input, cwd, activeJobs, builtins, isBackground);
