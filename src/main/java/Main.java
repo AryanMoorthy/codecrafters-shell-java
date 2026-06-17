@@ -3,6 +3,20 @@ import java.util.*;
 
 public class Main {
 
+    static class Job {
+        int id;
+        long pid;
+        String cmd;
+        String status;
+
+        Job(int id, long pid, String cmd, String status) {
+            this.id = id;
+            this.pid = pid;
+            this.cmd = cmd;
+            this.status = status;
+        }
+    }
+
     static List<String> parse(String input) {
         List<String> args = new ArrayList<>();
         StringBuilder cur = new StringBuilder();
@@ -94,6 +108,7 @@ public class Main {
 
         Set<String> builtins = Set.of("echo", "exit", "type", "pwd", "cd", "jobs");
         File cwd = new File(System.getProperty("user.dir"));
+        List<Job> activeJobs = new ArrayList<>();
         int jobCounter = 1;
 
         while (true) {
@@ -170,6 +185,12 @@ public class Main {
             if (command.equals("exit")) return;
 
             if (command.equals("jobs")) {
+                StringBuilder sb = new StringBuilder();
+                for (Job j : activeJobs) {
+                    String formattedStatus = String.format("%-24s", j.status);
+                    sb.append("[").append(j.id).append("]+  ").append(formattedStatus).append(j.cmd).append("\n");
+                }
+                write(sb.toString(), outFile, outAppend);
                 continue;
             }
 
@@ -298,6 +319,11 @@ public class Main {
             Process p = pb.start();
             if (isBackground) {
                 System.out.println("[" + jobCounter + "] " + p.pid());
+                String backgroundCommandString = input.trim();
+                if (!backgroundCommandString.endsWith("&")) {
+                    backgroundCommandString += " &";
+                }
+                activeJobs.add(new Job(jobCounter, p.pid(), backgroundCommandString, "Running"));
                 jobCounter++;
             } else {
                 p.waitFor();
