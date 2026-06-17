@@ -107,6 +107,7 @@ public class Main {
             String outFile = null;
             boolean outAppend = false;
             String errFile = null;
+            boolean errAppend = false;
             List<String> cmd = new ArrayList<>();
 
             for (int i = 0; i < parts.size(); i++) {
@@ -121,6 +122,11 @@ public class Main {
                     i++;
                 } else if (p.equals("2>")) {
                     errFile = parts.get(i + 1);
+                    errAppend = false;
+                    i++;
+                } else if (p.equals("2>>")) {
+                    errFile = parts.get(i + 1);
+                    errAppend = true;
                     i++;
                 } else {
                     cmd.add(p);
@@ -134,7 +140,13 @@ public class Main {
                 if (f.getParentFile() != null) {
                     f.getParentFile().mkdirs();
                 }
-                new FileOutputStream(f).close(); 
+                if (!errAppend) {
+                    new FileOutputStream(f).close();
+                } else {
+                    if (!f.exists()) {
+                        f.createNewFile();
+                    }
+                }
             }
 
             String command = cmd.get(0);
@@ -196,10 +208,10 @@ public class Main {
                         if (canon.exists() && canon.isDirectory()) {
                             cwd = canon;
                         } else {
-                            write("cd: " + cmd.get(1) + ": No such file or directory\n", errFile, false);
+                            write("cd: " + cmd.get(1) + ": No such file or directory\n", errFile, errAppend);
                         }
                     } catch (Exception e) {
-                        write("cd: " + cmd.get(1) + ": No such file or directory\n", errFile, false);
+                        write("cd: " + cmd.get(1) + ": No such file or directory\n", errFile, errAppend);
                     }
                 }
                 continue;
@@ -218,7 +230,7 @@ public class Main {
             }
 
             if (exe == null) {
-                write(command + ": command not found\n", errFile, false);
+                write(command + ": command not found\n", errFile, errAppend);
                 continue;
             }
 
@@ -244,7 +256,15 @@ public class Main {
             }
 
             if (errFile != null) {
-                pb.redirectError(new File(errFile));
+                File err = new File(errFile);
+                if (err.getParentFile() != null) {
+                    err.getParentFile().mkdirs();
+                }
+                if (errAppend) {
+                    pb.redirectError(ProcessBuilder.Redirect.appendTo(err));
+                } else {
+                    pb.redirectError(ProcessBuilder.Redirect.to(err));
+                }
             } else {
                 pb.redirectError(ProcessBuilder.Redirect.INHERIT);
             }
