@@ -360,143 +360,121 @@ public class Main {
         }
     }
 
-    static void executePipeline(List<String> leftParts, List<String> rightParts, Set<String> builtins, File cwd, List<Job> activeJobs) throws Exception {
-        List<String> leftCmd = new ArrayList<>();
-        for (String p : leftParts) {
-            if (p.equals(">") || p.equals("1>") || p.equals(">>") || p.equals("1>>") || p.equals("2>") || p.equals("2>>")) {
-                break;
-            }
-            leftCmd.add(p);
-        }
+    static void executeMultiStagePipeline(List<List<String>> stages, Set<String> builtins, File cwd, List<Job> activeJobs) throws Exception {
+        int n = stages.size();
+        List<ProcessBuilder> pbs = new ArrayList<>();
+        String finalOutFile = null;
+        boolean finalOutAppend = false;
 
-        String rightOutFile = null;
-        boolean rightOutAppend = false;
-        List<String> rightCmd = new ArrayList<>();
-        for (int i = 0; i < rightParts.size(); i++) {
-            String p = rightParts.get(i);
-            if (p.equals(">") || p.equals("1>")) {
-                rightOutFile = rightParts.get(i + 1);
-                rightOutAppend = false;
-                i++;
-            } else if (p.equals(">>") || p.equals("1>>")) {
-                rightOutFile = rightParts.get(i + 1);
-                rightOutAppend = true;
-                i++;
-            } else {
-                rightCmd.add(p);
-            }
-        }
-
-        boolean leftBuiltin = builtins.contains(leftCmd.get(0));
-        boolean rightBuiltin = builtins.contains(rightCmd.get(0));
-
-        if (leftBuiltin && rightBuiltin) {
-            String leftOutput = runBuiltinToString(leftCmd, builtins, cwd, activeJobs);
-            ByteArrayInputStream fakeIn = new ByteArrayInputStream(leftOutput.getBytes());
-            InputStream originalIn = System.in;
-            System.setIn(fakeIn);
-            String rightOutput = runBuiltinToString(rightCmd, builtins, cwd, activeJobs);
-            System.setIn(originalIn);
-            write(rightOutput, rightOutFile, rightOutAppend);
-            return;
-        }
-
-        if (leftBuiltin) {
-            String leftOutput = runBuiltinToString(leftCmd, builtins, cwd, activeJobs);
-            File rightExe = findExecutable(rightCmd.get(0));
-            if (rightExe == null) {
-                System.out.print(rightCmd.get(0) + ": command not found\n");
-                return;
-            }
-            ProcessBuilder rightPb = new ProcessBuilder(rightCmd);
-            rightPb.directory(rightExe.getParentFile());
-            if (rightOutFile != null) {
-                File out = new File(rightOutFile);
-                if (out.getParentFile() != null) out.getParentFile().mkdirs();
-                if (rightOutAppend) rightPb.redirectOutput(ProcessBuilder.Redirect.appendTo(out));
-                else rightPb.redirectOutput(ProcessBuilder.Redirect.to(out));
-            } else {
-                rightPb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
-            }
-            rightPb.redirectError(ProcessBuilder.Redirect.INHERIT);
-            rightPb.redirectInput(ProcessBuilder.Redirect.PIPE);
-
-            Process rightProc = rightPb.start();
-            try (OutputStream os = rightProc.getOutputStream()) {
-                os.write(leftOutput.getBytes());
-                os.flush();
-            }
-            rightProc.waitFor();
-            return;
-        }
-
-        if (rightBuiltin) {
-            File leftExe = findExecutable(leftCmd.get(0));
-            if (leftExe == null) {
-                System.out.print(leftCmd.get(0) + ": command not found\n");
-                return;
-            }
-            ProcessBuilder leftPb = new ProcessBuilder(leftCmd);
-            leftPb.directory(leftExe.getParentFile());
-            leftPb.redirectInput(ProcessBuilder.Redirect.INHERIT);
-            leftPb.redirectError(ProcessBuilder.Redirect.INHERIT);
-            leftPb.redirectOutput(ProcessBuilder.Redirect.PIPE);
-
-            Process leftProc = leftPb.start();
-            ByteArrayOutputStream leftBuffer = new ByteArrayOutputStream();
-            try (InputStream is = leftProc.getInputStream()) {
-                byte[] buffer = new byte[4096];
-                int read;
-                while ((read = is.read(buffer)) != -1) {
-                    leftBuffer.write(buffer, 0, read);
+        for (int i = 0; i < n; i++) {
+            List<String> rawStage = stages.get(i);
+            List<String> cmd = new ArrayList<>();
+            for (int j = 0; j < rawStage.size(); j++) {
+                String token = rawStage.get(j);
+                if (i == n - 1 && (token.equals(">") || token.equals("1>"))) {
+                    finalOutFile = rawStage.get(j + 1);
+                    finalOutAppend = false;
+                    j++;
+                } else if (i == n - 1 && (token.equals(">>") || token.equals("1>>"))) {
+                    finalOutFile = rawStage.get(j + 1);
+                    finalOutAppend = true;
+                    j++;
+                } else {
+                    cmd.add(token);
                 }
             }
-            leftProc.waitFor();
 
-            ByteArrayInputStream fakeIn = new ByteArrayInputStream(leftBuffer.toByteArray());
-            InputStream originalIn = System.in;
-            System.setIn(fakeIn);
-            String rightOutput = runBuiltinToString(rightCmd, builtins, cwd, activeJobs);
-            System.setIn(originalIn);
-            write(rightOutput, rightOutFile, rightOutAppend);
-            return;
-        }
-
-        File leftExe = findExecutable(leftCmd.get(0));
-        File rightExe = findExecutable(rightCmd.get(0));
-
-        if (leftExe == null || rightExe == null) {
-            if (leftExe == null) System.out.print(leftCmd.get(0) + ": command not found\n");
-            if (rightExe == null) System.out.print(rightCmd.get(0) + ": command not found\n");
-            return;
-        }
-
-        ProcessBuilder leftPb = new ProcessBuilder(leftCmd);
-        leftPb.directory(leftExe.getParentFile());
-
-        ProcessBuilder rightPb = new ProcessBuilder(rightCmd);
-        rightPb.directory(rightExe.getParentFile());
-
-        leftPb.redirectError(ProcessBuilder.Redirect.INHERIT);
-
-        if (rightOutFile != null) {
-            File out = new File(rightOutFile);
-            if (out.getParentFile() != null) {
-                out.getParentFile().mkdirs();
-            }
-            if (rightOutAppend) {
-                rightPb.redirectOutput(ProcessBuilder.Redirect.appendTo(out));
+            if (builtins.contains(cmd.get(0))) {
+                pbs.add(null); 
             } else {
-                rightPb.redirectOutput(ProcessBuilder.Redirect.to(out));
+                File exe = findExecutable(cmd.get(0));
+                if (exe == null) {
+                    System.out.print(cmd.get(0) + ": command not found\n");
+                    return;
+                }
+                ProcessBuilder pb = new ProcessBuilder(cmd);
+                pb.directory(exe.getParentFile());
+                pbs.add(pb);
             }
-        } else {
-            rightPb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
         }
-        rightPb.redirectError(ProcessBuilder.Redirect.INHERIT);
 
-        List<Process> pipeline = ProcessBuilder.startPipeline(List.of(leftPb, rightPb));
-        for (Process proc : pipeline) {
-            proc.waitFor();
+        byte[] currentInput = null;
+
+        for (int i = 0; i < n; i++) {
+            List<String> rawStage = stages.get(i);
+            List<String> cmd = new ArrayList<>();
+            for (int j = 0; j < rawStage.size(); j++) {
+                String token = rawStage.get(j);
+                if (i == n - 1 && (token.equals(">") || token.equals("1>") || token.equals(">>") || token.equals("1>>"))) {
+                    j++;
+                } else {
+                    cmd.add(token);
+                }
+            }
+
+            boolean isBuiltin = builtins.contains(cmd.get(0));
+            boolean isLast = (i == n - 1);
+
+            if (isBuiltin) {
+                ByteArrayInputStream bais = (currentInput != null) ? new ByteArrayInputStream(currentInput) : new ByteArrayInputStream(new byte[0]);
+                InputStream originalIn = System.in;
+                System.setIn(bais);
+                String builtinOutput = runBuiltinToString(cmd, builtins, cwd, activeJobs);
+                System.setIn(originalIn);
+
+                if (isLast) {
+                    write(builtinOutput, finalOutFile, finalOutAppend);
+                    currentInput = null;
+                } else {
+                    currentInput = builtinOutput.getBytes();
+                }
+            } else {
+                ProcessBuilder pb = pbs.get(i);
+                if (currentInput != null) {
+                    pb.redirectInput(ProcessBuilder.Redirect.PIPE);
+                } else {
+                    pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
+                }
+
+                if (isLast) {
+                    if (finalOutFile != null) {
+                        File out = new File(finalOutFile);
+                        if (out.getParentFile() != null) out.getParentFile().mkdirs();
+                        if (finalOutAppend) pb.redirectOutput(ProcessBuilder.Redirect.appendTo(out));
+                        else pb.redirectOutput(ProcessBuilder.Redirect.to(out));
+                    } else {
+                        pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                    }
+                } else {
+                    pb.redirectOutput(ProcessBuilder.Redirect.PIPE);
+                }
+                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+
+                Process proc = pb.start();
+
+                if (currentInput != null) {
+                    try (OutputStream os = proc.getOutputStream()) {
+                        os.write(currentInput);
+                        os.flush();
+                    }
+                }
+
+                if (isLast) {
+                    proc.waitFor();
+                    currentInput = null;
+                } else {
+                    ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                    try (InputStream is = proc.getInputStream()) {
+                        byte[] buffer = new byte[4096];
+                        int read;
+                        while ((read = is.read(buffer)) != -1) {
+                            baos.write(buffer, 0, read);
+                        }
+                    }
+                    proc.waitFor();
+                    currentInput = baos.toByteArray();
+                }
+            }
         }
     }
 
@@ -532,20 +510,24 @@ public class Main {
 
             if (parts.isEmpty()) continue;
 
-            int pipeIndex = -1;
-            for (int i = 0; i < parts.size(); i++) {
-                if (parts.get(i).equals("|")) {
-                    pipeIndex = i;
-                    break;
+            List<List<String>> stages = new ArrayList<>();
+            List<String> currentStage = new ArrayList<>();
+            for (String part : parts) {
+                if (part.equals("|")) {
+                    if (!currentStage.isEmpty()) {
+                        stages.add(currentStage);
+                        currentStage = new ArrayList<>();
+                    }
+                } else {
+                    currentStage.add(part);
                 }
             }
+            if (!currentStage.isEmpty()) {
+                stages.add(currentStage);
+            }
 
-            if (pipeIndex != -1) {
-                List<String> leftParts = parts.subList(0, pipeIndex);
-                List<String> rightParts = parts.subList(pipeIndex + 1, parts.size());
-                if (!leftParts.isEmpty() && !rightParts.isEmpty()) {
-                    executePipeline(leftParts, rightParts, builtins, cwd, activeJobs);
-                }
+            if (stages.size() > 1) {
+                executeMultiStagePipeline(stages, builtins, cwd, activeJobs);
             } else {
                 executeSingleCommand(parts, input, cwd, activeJobs, builtins, isBackground);
             }
