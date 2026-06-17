@@ -105,6 +105,46 @@ public class Main {
         }
     }
 
+    static List<Job> reapJobs(List<Job> activeJobs, String outFile, boolean outAppend) throws IOException {
+        StringBuilder sb = new StringBuilder();
+        int numJobs = activeJobs.size();
+        List<Job> nextJobsList = new ArrayList<>();
+
+        for (int i = 0; i < numJobs; i++) {
+            Job j = activeJobs.get(i);
+            boolean isAlive = j.process.isAlive();
+            
+            if (!isAlive && j.status.equals("Running")) {
+                j.status = "Done";
+            }
+
+            String marker = " ";
+            if (i == numJobs - 1) {
+                marker = "+";
+            } else if (i == numJobs - 2) {
+                marker = "-";
+            }
+
+            if (j.status.equals("Done")) {
+                String formattedStatus = String.format("%-24s", j.status);
+                String displayCmd = j.rawCmd;
+                if (displayCmd.endsWith(" &")) {
+                    displayCmd = displayCmd.substring(0, displayCmd.length() - 2);
+                }
+                sb.append("[").append(j.id).append("]").append(marker).append("  ").append(formattedStatus).append(displayCmd).append("\n");
+            }
+
+            if (isAlive) {
+                nextJobsList.add(j);
+            }
+        }
+
+        if (sb.length() > 0) {
+            write(sb.toString(), outFile, outAppend);
+        }
+        return nextJobsList;
+    }
+
     public static void main(String[] args) throws Exception {
         Scanner in = new Scanner(System.in);
 
@@ -114,6 +154,7 @@ public class Main {
         int jobCounter = 1;
 
         while (true) {
+            activeJobs = reapJobs(activeJobs, null, false);
             System.out.print("$ ");
 
             if (!in.hasNextLine()) return;
