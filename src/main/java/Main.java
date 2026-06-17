@@ -70,11 +70,17 @@ public class Main {
                     System.out.println(input + ": command not found");
                 } else {
                     try {
-                        String[] argsForProgram = input.split(" ");
+                        String[] userArgs = input.split(" ");
 
-                        argsForProgram[0] = executable.getAbsolutePath();
+                        String[] commandToRun = new String[userArgs.length + 1];
 
-                        ProcessBuilder pb = new ProcessBuilder(argsForProgram);
+                        commandToRun[0] = executable.getAbsolutePath();
+
+                        for (int i = 1; i < commandToRun.length; i++) {
+                            commandToRun[i] = userArgs[i - 1];
+                        }
+
+                        ProcessBuilder pb = new ProcessBuilder(commandToRun);
                         pb.inheritIO();
 
                         Process process = pb.start();
