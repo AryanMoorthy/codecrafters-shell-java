@@ -6,14 +6,16 @@ public class Main {
     static class Job {
         int id;
         long pid;
-        String cmd;
+        String rawCmd;
         String status;
+        Process process;
 
-        Job(int id, long pid, String cmd, String status) {
+        Job(int id, long pid, String rawCmd, String status, Process process) {
             this.id = id;
             this.pid = pid;
-            this.cmd = cmd;
+            this.rawCmd = rawCmd;
             this.status = status;
+            this.process = process;
         }
     }
 
@@ -187,17 +189,37 @@ public class Main {
             if (command.equals("jobs")) {
                 StringBuilder sb = new StringBuilder();
                 int numJobs = activeJobs.size();
+                List<Job> nextJobsList = new ArrayList<>();
+
                 for (int i = 0; i < numJobs; i++) {
                     Job j = activeJobs.get(i);
+                    boolean isAlive = j.process.isAlive();
+                    
+                    if (!isAlive && j.status.equals("Running")) {
+                        j.status = "Done";
+                    }
+
                     String marker = " ";
                     if (i == numJobs - 1) {
                         marker = "+";
                     } else if (i == numJobs - 2) {
                         marker = "-";
                     }
+
                     String formattedStatus = String.format("%-24s", j.status);
-                    sb.append("[").append(j.id).append("]").append(marker).append("  ").append(formattedStatus).append(j.cmd).append("\n");
+                    String displayCmd = j.rawCmd;
+                    if (j.status.equals("Done") && displayCmd.endsWith(" &")) {
+                        displayCmd = displayCmd.substring(0, displayCmd.length() - 2);
+                    }
+
+                    sb.append("[").append(j.id).append("]").append(marker).append("  ").append(formattedStatus).append(displayCmd).append("\n");
+
+                    if (isAlive) {
+                        nextJobsList.add(j);
+                    }
                 }
+
+                activeJobs = nextJobsList;
                 write(sb.toString(), outFile, outAppend);
                 continue;
             }
@@ -331,7 +353,7 @@ public class Main {
                 if (!backgroundCommandString.endsWith("&")) {
                     backgroundCommandString += " &";
                 }
-                activeJobs.add(new Job(jobCounter, p.pid(), backgroundCommandString, "Running"));
+                activeJobs.add(new Job(jobCounter, p.pid(), backgroundCommandString, "Running", p));
                 jobCounter++;
             } else {
                 p.waitFor();
