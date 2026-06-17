@@ -6,6 +6,7 @@ public class Main {
 static List<String> parse(String input) {
 List<String> args = new ArrayList<>();
 StringBuilder cur = new StringBuilder();
+
 boolean inSingle = false;
 boolean inDouble = false;
 boolean escape = false;
@@ -21,7 +22,8 @@ continue;
 
 if (inDouble) {
 if (escape) {
-cur.append(c);
+if (c == '"' || c == '\\') cur.append(c);
+else cur.append(c);
 escape = false;
 continue;
 }
@@ -74,30 +76,32 @@ if (cur.length() > 0) args.add(cur.toString());
 return args;
 }
 
-static File findExe(String command) {
-String path = System.getenv("PATH");
-String[] dirs = path.split(File.pathSeparator);
-
-for (String dir : dirs) {
-File f = new File(dir, command);
-if (f.exists() && f.isFile() && f.canExecute()) {
-return f;
+static void writeOut(String data, String outFile) throws Exception {
+if (outFile == null) {
+System.out.print(data);
+} else {
+try (FileOutputStream fos = new FileOutputStream(outFile)) {
+fos.write(data.getBytes());
 }
 }
-return null;
 }
 
 public static void main(String[] args) throws Exception {
+
 Scanner in = new Scanner(System.in);
 Set<String> builtins = Set.of("echo", "exit", "type", "pwd", "cd");
+
 File cwd = new File(System.getProperty("user.dir"));
 
 while (true) {
 System.out.print("$ ");
-System.out.flush();
 
-if (!in.hasNextLine()) return;
-String input = in.nextLine();
+String input;
+try {
+input = in.nextLine();
+} catch (Exception e) {
+return;
+}
 
 List<String> parts = parse(input);
 if (parts.isEmpty()) continue;
@@ -122,37 +126,50 @@ String command = cmd.get(0);
 
 if (command.equals("exit")) return;
 
-String output = null;
-
 if (command.equals("echo")) {
 StringBuilder sb = new StringBuilder();
 for (int i = 1; i < cmd.size(); i++) {
 if (i > 1) sb.append(" ");
 sb.append(cmd.get(i));
 }
-output = sb.toString();
+writeOut(sb.toString(), outFile);
+continue;
 }
 
-else if (command.equals("pwd")) {
-output = cwd.getAbsolutePath();
+if (command.equals("pwd")) {
+writeOut(cwd.getAbsolutePath(), outFile);
+continue;
 }
 
-else if (command.equals("type")) {
+if (command.equals("type")) {
+String result = "";
 if (cmd.size() > 1) {
 String arg = cmd.get(1);
-if (builtins.contains(arg)) {
-output = arg + " is a shell builtin";
-} else {
-File f = findExe(arg);
-if (f != null) output = arg + " is " + f.getAbsolutePath();
-else output = arg + ": not found";
+if (builtins.contains(arg)) result = arg + " is a shell builtin";
+else {
+String path = System.getenv("PATH");
+String[] dirs = path.split(File.pathSeparator);
+boolean found = false;
+
+for (String dir : dirs) {
+File f = new File(dir, arg);
+if (f.exists() && f.isFile() && f.canExecute()) {
+result = arg + " is " + f.getAbsolutePath();
+found = true;
+break;
 }
 }
+if (!found) result = arg + ": not found";
+}
+}
+writeOut(result, outFile);
+continue;
 }
 
-else if (command.equals("cd")) {
+if (command.equals("cd")) {
 if (cmd.size() > 1) {
 String arg = cmd.get(1);
+
 if (arg.equals("~")) arg = System.getenv("HOME");
 
 File target = new File(arg);
@@ -172,8 +189,17 @@ System.out.println("cd: " + cmd.get(1) + ": No such file or directory");
 continue;
 }
 
-else {
-File exe = findExe(command);
+String path = System.getenv("PATH");
+String[] dirs = path.split(File.pathSeparator);
+
+File exe = null;
+for (String dir : dirs) {
+File f = new File(dir, command);
+if (f.exists() && f.isFile() && f.canExecute()) {
+exe = f;
+break;
+}
+}
 
 if (exe == null) {
 System.out.println(input + ": command not found");
@@ -187,26 +213,14 @@ finalCmd.addAll(cmd.subList(1, cmd.size()));
 ProcessBuilder pb = new ProcessBuilder(finalCmd);
 
 if (outFile != null) {
-File out = new File(outFile);
-pb.redirectOutput(out);
-pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+pb.redirectOutput(new File(outFile));
+pb.inheritIO();
 } else {
-pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
-pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+pb.inheritIO();
 }
 
 Process p = pb.start();
 p.waitFor();
-continue;
-}
-
-if (outFile != null) {
-try (FileOutputStream fos = new FileOutputStream(outFile)) {
-fos.write(output.getBytes());
-}
-} else {
-System.out.println(output);
-}
 }
 }
 }
