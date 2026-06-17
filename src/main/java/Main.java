@@ -92,7 +92,7 @@ public class Main {
     public static void main(String[] args) throws Exception {
         Scanner in = new Scanner(System.in);
 
-        Set<String> builtins = Set.of("echo", "exit", "type", "pwd", "cd");
+        Set<String> builtins = Set.of("echo", "exit", "type", "pwd", "cd", "jobs");
         File cwd = new File(System.getProperty("user.dir"));
 
         while (true) {
@@ -152,6 +152,10 @@ public class Main {
             String command = cmd.get(0);
 
             if (command.equals("exit")) return;
+
+            if (command.equals("jobs")) {
+                continue;
+            }
 
             if (command.equals("echo")) {
                 StringBuilder sb = new StringBuilder();
