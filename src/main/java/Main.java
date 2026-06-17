@@ -21,7 +21,12 @@ public class Main {
             }
 
             if (c == '"' && !inSingle) {
-                inDouble = !inDouble;
+                if (inDouble) {
+                    inDouble = false;
+                    escape = false;
+                } else {
+                    inDouble = true;
+                }
                 continue;
             }
 
@@ -82,7 +87,7 @@ public class Main {
         return args;
     }
 
-    void main() {
+    public static void main(String[] args) throws Exception {
         Scanner in = new Scanner(System.in);
 
         Set<String> builtins = Set.of("echo", "exit", "type", "pwd", "cd");
