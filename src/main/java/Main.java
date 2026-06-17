@@ -22,8 +22,7 @@ continue;
 
 if (inDouble) {
 if (escape) {
-if (c == '"' || c == '\\') cur.append(c);
-else cur.append(c);
+cur.append(c);
 escape = false;
 continue;
 }
@@ -76,16 +75,6 @@ if (cur.length() > 0) args.add(cur.toString());
 return args;
 }
 
-static void writeOut(String data, String outFile) throws Exception {
-if (outFile == null) {
-System.out.print(data);
-} else {
-try (FileOutputStream fos = new FileOutputStream(outFile)) {
-fos.write(data.getBytes());
-}
-}
-}
-
 public static void main(String[] args) throws Exception {
 
 Scanner in = new Scanner(System.in);
@@ -132,12 +121,25 @@ for (int i = 1; i < cmd.size(); i++) {
 if (i > 1) sb.append(" ");
 sb.append(cmd.get(i));
 }
-writeOut(sb.toString(), outFile);
+if (outFile != null) {
+try (FileOutputStream fos = new FileOutputStream(outFile)) {
+fos.write(sb.toString().getBytes());
+}
+} else {
+System.out.println(sb);
+}
 continue;
 }
 
 if (command.equals("pwd")) {
-writeOut(cwd.getAbsolutePath(), outFile);
+String out = cwd.getAbsolutePath();
+if (outFile != null) {
+try (FileOutputStream fos = new FileOutputStream(outFile)) {
+fos.write(out.getBytes());
+}
+} else {
+System.out.println(out);
+}
 continue;
 }
 
@@ -145,12 +147,13 @@ if (command.equals("type")) {
 String result = "";
 if (cmd.size() > 1) {
 String arg = cmd.get(1);
-if (builtins.contains(arg)) result = arg + " is a shell builtin";
-else {
+if (builtins.contains(arg)) {
+result = arg + " is a shell builtin";
+} else {
 String path = System.getenv("PATH");
 String[] dirs = path.split(File.pathSeparator);
-boolean found = false;
 
+boolean found = false;
 for (String dir : dirs) {
 File f = new File(dir, arg);
 if (f.exists() && f.isFile() && f.canExecute()) {
@@ -162,14 +165,20 @@ break;
 if (!found) result = arg + ": not found";
 }
 }
-writeOut(result, outFile);
+
+if (outFile != null) {
+try (FileOutputStream fos = new FileOutputStream(outFile)) {
+fos.write(result.getBytes());
+}
+} else {
+System.out.println(result);
+}
 continue;
 }
 
 if (command.equals("cd")) {
 if (cmd.size() > 1) {
 String arg = cmd.get(1);
-
 if (arg.equals("~")) arg = System.getenv("HOME");
 
 File target = new File(arg);
@@ -214,7 +223,7 @@ ProcessBuilder pb = new ProcessBuilder(finalCmd);
 
 if (outFile != null) {
 pb.redirectOutput(new File(outFile));
-pb.inheritIO();
+pb.redirectError(ProcessBuilder.Redirect.INHERIT);
 } else {
 pb.inheritIO();
 }
