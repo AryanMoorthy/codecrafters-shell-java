@@ -26,11 +26,8 @@ public class Main {
 
             if (inDouble) {
                 if (escape) {
-                    if (c == '"' || c == '\\') {
-                        cur.append(c);
-                    } else {
-                        cur.append(c);
-                    }
+                    if (c == '"' || c == '\\') cur.append(c);
+                    else cur.append(c);
                     escape = false;
                     continue;
                 }
@@ -80,13 +77,8 @@ public class Main {
             }
         }
 
-        if (escape) {
-            cur.append('\\');
-        }
-
-        if (cur.length() > 0) {
-            args.add(cur.toString());
-        }
+        if (escape) cur.append('\\');
+        if (cur.length() > 0) args.add(cur.toString());
 
         return args;
     }
@@ -157,14 +149,10 @@ public class Main {
                 if (parts.size() > 1) {
                     String arg = parts.get(1);
 
-                    if (arg.equals("~")) {
-                        arg = System.getenv("HOME");
-                    }
+                    if (arg.equals("~")) arg = System.getenv("HOME");
 
                     File target = new File(arg);
-                    if (!target.isAbsolute()) {
-                        target = new File(cwd, arg);
-                    }
+                    if (!target.isAbsolute()) target = new File(cwd, arg);
 
                     try {
                         File canon = target.getCanonicalFile();
