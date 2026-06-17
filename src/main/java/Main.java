@@ -16,7 +16,11 @@ public class Main {
             char c = input.charAt(i);
 
             if (inSingle) {
-                cur.append(c);
+                if (c == '\'') {
+                    inSingle = false;
+                } else {
+                    cur.append(c);
+                }
                 continue;
             }
 
@@ -57,7 +61,7 @@ public class Main {
             }
 
             if (c == '\'') {
-                inSingle = !inSingle;
+                inSingle = true;
                 continue;
             }
 
@@ -103,9 +107,7 @@ public class Main {
 
             String command = parts.get(0);
 
-            if (command.equals("exit")) {
-                return;
-            }
+            if (command.equals("exit")) return;
 
             if (command.equals("echo")) {
                 StringBuilder sb = new StringBuilder();
