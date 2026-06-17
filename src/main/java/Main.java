@@ -21,8 +21,7 @@ continue;
 
 if (inDouble) {
 if (escape) {
-if (c == '"' || c == '\\') cur.append(c);
-else cur.append(c);
+cur.append(c);
 escape = false;
 continue;
 }
@@ -188,19 +187,16 @@ finalCmd.addAll(cmd.subList(1, cmd.size()));
 ProcessBuilder pb = new ProcessBuilder(finalCmd);
 
 if (outFile != null) {
-pb.redirectOutput(new File(outFile));
+File out = new File(outFile);
+pb.redirectOutput(out);
 pb.redirectError(ProcessBuilder.Redirect.INHERIT);
 } else {
+pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
 pb.redirectError(ProcessBuilder.Redirect.INHERIT);
 }
 
-try {
 Process p = pb.start();
 p.waitFor();
-} catch (Exception e) {
-e.printStackTrace();
-}
-
 continue;
 }
 
