@@ -7,10 +7,14 @@ public class Main {
         // TODO: Uncomment the code below to pass the first stage
         Scanner in = new Scanner(System.in);
 
-        while (true) {
+       while (true) {
             System.out.print("$ ");
 
             String input = in.nextLine();
+
+            if (input.equals("exit")) {
+                break;
+            }
 
             System.out.println(input + ": command not found");
         }
