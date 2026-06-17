@@ -366,6 +366,7 @@ public class Main {
         String finalOutFile = null;
         boolean finalOutAppend = false;
 
+        boolean allExternal = true;
         for (int i = 0; i < n; i++) {
             List<String> rawStage = stages.get(i);
             List<String> cmd = new ArrayList<>();
@@ -385,7 +386,8 @@ public class Main {
             }
 
             if (builtins.contains(cmd.get(0))) {
-                pbs.add(null); 
+                allExternal = false;
+                pbs.add(null);
             } else {
                 File exe = findExecutable(cmd.get(0));
                 if (exe == null) {
@@ -396,6 +398,31 @@ public class Main {
                 pb.directory(exe.getParentFile());
                 pbs.add(pb);
             }
+        }
+
+        if (allExternal) {
+            for (int i = 0; i < n; i++) {
+                ProcessBuilder pb = pbs.get(i);
+                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                if (i == 0) {
+                    pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
+                }
+                if (i == n - 1) {
+                    if (finalOutFile != null) {
+                        File out = new File(finalOutFile);
+                        if (out.getParentFile() != null) out.getParentFile().mkdirs();
+                        if (finalOutAppend) pb.redirectOutput(ProcessBuilder.Redirect.appendTo(out));
+                        else pb.redirectOutput(ProcessBuilder.Redirect.to(out));
+                    } else {
+                        pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                    }
+                }
+            }
+            List<Process> pipeline = ProcessBuilder.startPipeline(pbs);
+            for (Process proc : pipeline) {
+                proc.waitFor();
+            }
+            return;
         }
 
         byte[] currentInput = null;
