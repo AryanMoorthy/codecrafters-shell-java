@@ -15,22 +15,62 @@ public class Main {
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
 
+            // SINGLE QUOTES: fully literal
+            if (inSingle) {
+                cur.append(c);
+                continue;
+            }
+
+            // DOUBLE QUOTES ESCAPE RULES
+            if (inDouble) {
+                if (escape) {
+                    if (c == '"' || c == '\\') {
+                        cur.append(c);
+                    } else {
+                        cur.append('\\').append(c);
+                    }
+                    escape = false;
+                    continue;
+                }
+
+                if (c == '\\') {
+                    escape = true;
+                    continue;
+                }
+
+                if (c == '"') {
+                    inDouble = false;
+                    continue;
+                }
+
+                cur.append(c);
+                continue;
+            }
+
+            // OUTSIDE QUOTES
+
             if (escape) {
                 cur.append(c);
                 escape = false;
                 continue;
             }
 
-            if (!inSingle && !inDouble && c == '\\') {
+            if (c == '\\') {
                 escape = true;
                 continue;
             }
 
-            if (c == '\'' && !inDouble) {
-                inSingle = !inSingle;
-            } else if (c == '"' && !inSingle) {
-                inDouble = !inDouble;
-            } else if (c == ' ' && !inSingle && !inDouble) {
+            if (c == '\'') {
+                inSingle = true;
+                continue;
+            }
+
+            if (c == '"') {
+                inDouble = true;
+                continue;
+            }
+
+            if (c == ' ') {
                 if (cur.length() > 0) {
                     args.add(cur.toString());
                     cur.setLength(0);
@@ -40,7 +80,13 @@ public class Main {
             }
         }
 
-        if (cur.length() > 0) args.add(cur.toString());
+        if (escape) {
+            cur.append('\\');
+        }
+
+        if (cur.length() > 0) {
+            args.add(cur.toString());
+        }
 
         return args;
     }
@@ -69,7 +115,7 @@ public class Main {
                         if (i > 1) sb.append(" ");
                         sb.append(parts.get(i));
                     }
-                    System.out.println(sb);
+                    System.out.println(sb.toString());
                 } else {
                     System.out.println();
                 }
@@ -146,11 +192,7 @@ public class Main {
                 } else {
                     try {
                         List<String> cmd = new ArrayList<>();
-                        cmd.add(command);
-
-                        for (int i = 1; i < parts.size(); i++) {
-                            cmd.add(parts.get(i));
-                        }
+                        for (String p : parts) cmd.add(p);
 
                         ProcessBuilder pb = new ProcessBuilder(cmd);
                         pb.inheritIO();
