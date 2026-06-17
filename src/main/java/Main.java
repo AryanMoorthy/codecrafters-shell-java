@@ -101,7 +101,7 @@ public class Main {
             if (parts.isEmpty()) continue;
 
             String outFile = null;
-            String errFile = null; // Added to track stderr redirection file
+            String errFile = null;
             List<String> cmd = new ArrayList<>();
 
             for (int i = 0; i < parts.size(); i++) {
@@ -109,7 +109,7 @@ public class Main {
                 if (p.equals(">") || p.equals("1>")) {
                     outFile = parts.get(i + 1);
                     i++;
-                } else if (p.equals("2>")) { // Detect stderr operator
+                } else if (p.equals("2>")) {
                     errFile = parts.get(i + 1);
                     i++;
                 } else {
@@ -118,6 +118,16 @@ public class Main {
             }
 
             if (cmd.isEmpty()) continue;
+
+            // FIX: Ensure the stderr redirection file is explicitly initialized/created, 
+            // even if the command runs cleanly without emitting errors.
+            if (errFile != null) {
+                File f = new File(errFile);
+                if (f.getParentFile() != null) {
+                    f.getParentFile().mkdirs();
+                }
+                new FileOutputStream(f).close(); // Creates or truncates the file to 0 bytes
+            }
 
             String command = cmd.get(0);
 
@@ -178,7 +188,6 @@ public class Main {
                         if (canon.exists() && canon.isDirectory()) {
                             cwd = canon;
                         } else {
-                            // cd errors go to errFile if present, otherwise to the terminal
                             write("cd: " + cmd.get(1) + ": No such file or directory\n", errFile);
                         }
                     } catch (Exception e) {
@@ -201,7 +210,6 @@ public class Main {
             }
 
             if (exe == null) {
-                // Command not found error goes to errFile if present, otherwise to the terminal
                 write(command + ": command not found\n", errFile);
                 continue;
             }
@@ -213,14 +221,12 @@ public class Main {
             ProcessBuilder pb = new ProcessBuilder(finalCmd);
             pb.directory(exe.getParentFile()); 
 
-            // Handle standard output redirection
             if (outFile != null) {
                 pb.redirectOutput(new File(outFile));
             } else {
                 pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
             }
 
-            // Handle standard error redirection
             if (errFile != null) {
                 pb.redirectError(new File(errFile));
             } else {
