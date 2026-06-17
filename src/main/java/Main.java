@@ -362,7 +362,7 @@ public class Main {
             }
             while (assignedIds.contains(nextJobId)) {
                 nextJobId++;
-                }
+            }
 
             System.out.println("[" + nextJobId + "] " + p.pid());
             String backgroundCommandString = input.trim();
@@ -418,9 +418,7 @@ public class Main {
         ProcessBuilder rightPb = new ProcessBuilder(rightCmd);
         rightPb.directory(rightExe.getParentFile());
 
-        leftPb.redirectInput(ProcessBuilder.Redirect.INHERIT);
         leftPb.redirectError(ProcessBuilder.Redirect.INHERIT);
-        leftPb.redirectOutput(ProcessBuilder.Redirect.PIPE);
 
         if (rightOutFile != null) {
             File out = new File(rightOutFile);
@@ -436,36 +434,11 @@ public class Main {
             rightPb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
         }
         rightPb.redirectError(ProcessBuilder.Redirect.INHERIT);
-        rightPb.redirectInput(ProcessBuilder.Redirect.PIPE);
 
-        Process leftProc = leftPb.start();
-        Process rightProc = rightPb.start();
-
-        InputStream leftOut = leftProc.getInputStream();
-        OutputStream rightIn = rightProc.getOutputStream();
-
-        Thread pipeTransferThread = new Thread(() -> {
-            byte[] buffer = new byte[4096];
-            int read;
-            try {
-                while ((read = leftOut.read(buffer)) != -1) {
-                    rightIn.write(buffer, 0, read);
-                    rightIn.flush();
-                }
-            } catch (IOException ignored) {
-            } finally {
-                try {
-                    rightIn.close();
-                } catch (IOException ignored) {}
-            }
-        });
-        pipeTransferThread.start();
-
-        leftProc.waitFor();
-        try {
-            rightIn.close();
-        } catch (IOException ignored) {}
-        rightProc.waitFor();
+        List<Process> pipeline = ProcessBuilder.startPipeline(List.of(leftPb, rightPb));
+        for (Process proc : pipeline) {
+            proc.waitFor();
+        }
     }
 
     public static void main(String[] args) throws Exception {
