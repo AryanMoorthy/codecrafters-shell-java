@@ -186,9 +186,17 @@ public class Main {
 
             if (command.equals("jobs")) {
                 StringBuilder sb = new StringBuilder();
-                for (Job j : activeJobs) {
+                int numJobs = activeJobs.size();
+                for (int i = 0; i < numJobs; i++) {
+                    Job j = activeJobs.get(i);
+                    String marker = " ";
+                    if (i == numJobs - 1) {
+                        marker = "+";
+                    } else if (i == numJobs - 2) {
+                        marker = "-";
+                    }
                     String formattedStatus = String.format("%-24s", j.status);
-                    sb.append("[").append(j.id).append("]+  ").append(formattedStatus).append(j.cmd).append("\n");
+                    sb.append("[").append(j.id).append("]").append(marker).append("  ").append(formattedStatus).append(j.cmd).append("\n");
                 }
                 write(sb.toString(), outFile, outAppend);
                 continue;
