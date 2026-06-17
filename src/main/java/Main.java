@@ -37,17 +37,18 @@ public class Main {
 
             if (inDouble) {
                 if (escape) {
-                    if (c == '"' || c == '\\') {
-                        cur.append(c);
-                    } else {
-                        cur.append(c);
-                    }
+                    cur.append(c);
                     escape = false;
                     continue;
                 }
 
                 if (c == '\\') {
                     escape = true;
+                    continue;
+                }
+
+                if (c == '"') {
+                    inDouble = false;
                     continue;
                 }
 
