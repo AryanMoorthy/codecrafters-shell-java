@@ -77,18 +77,21 @@ return args;
 
 public static void main(String[] args) throws Exception {
 Scanner in = new Scanner(System.in);
+
 Set<String> builtins = Set.of("echo", "exit", "type", "pwd", "cd");
 File cwd = new File(System.getProperty("user.dir"));
 
 while (true) {
 System.out.print("$ ");
+System.out.flush();
+
+if (!in.hasNextLine()) return;
 String input = in.nextLine();
 
 List<String> parts = parse(input);
 if (parts.isEmpty()) continue;
 
 String outFile = null;
-boolean append = false;
 
 List<String> cmd = new ArrayList<>();
 
@@ -114,6 +117,7 @@ for (int i = 1; i < cmd.size(); i++) {
 if (i > 1) sb.append(" ");
 sb.append(cmd.get(i));
 }
+
 if (outFile != null) {
 try (FileOutputStream fos = new FileOutputStream(outFile)) {
 fos.write(sb.toString().getBytes());
@@ -138,12 +142,15 @@ continue;
 
 if (command.equals("type")) {
 String result = "";
+
 if (cmd.size() > 1) {
 String arg = cmd.get(1);
+
 if (builtins.contains(arg)) result = arg + " is a shell builtin";
 else {
 String path = System.getenv("PATH");
 String[] dirs = path.split(File.pathSeparator);
+
 boolean found = false;
 for (String dir : dirs) {
 File f = new File(dir, arg);
@@ -153,9 +160,11 @@ found = true;
 break;
 }
 }
+
 if (!found) result = arg + ": not found";
 }
 }
+
 if (outFile != null) {
 try (FileOutputStream fos = new FileOutputStream(outFile)) {
 fos.write(result.getBytes());
@@ -169,9 +178,12 @@ continue;
 if (command.equals("cd")) {
 if (cmd.size() > 1) {
 String arg = cmd.get(1);
+
 if (arg.equals("~")) arg = System.getenv("HOME");
+
 File target = new File(arg);
 if (!target.isAbsolute()) target = new File(cwd, arg);
+
 try {
 File canon = target.getCanonicalFile();
 if (canon.exists() && canon.isDirectory()) cwd = canon;
@@ -206,6 +218,7 @@ ProcessBuilder pb = new ProcessBuilder(finalCmd);
 
 if (outFile != null) {
 pb.redirectOutput(new File(outFile));
+pb.redirectError(ProcessBuilder.Redirect.INHERIT);
 } else {
 pb.inheritIO();
 }
