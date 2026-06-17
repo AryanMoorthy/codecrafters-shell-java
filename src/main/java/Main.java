@@ -84,7 +84,7 @@ File cwd = new File(System.getProperty("user.dir"));
 
 while (true) {
 
-System.out.print("$ ");
+//System.out.print("$ ");
 
 String input;
 try {
