@@ -5,7 +5,7 @@ import java.util.*;
 public class Main {
     public static void main(String[] args) {
         Scanner in = new Scanner(System.in);
-        Set<String> builtins = Set.of("echo", "exit", "type", "pwd");
+        Set<String> builtins = Set.of("echo", "exit", "type", "pwd", "cd");
 
         while (true) {
             System.out.print("$ ");
@@ -49,6 +49,20 @@ public class Main {
                 }
             } else if (command.equals("pwd")) {
                 System.out.println(System.getProperty("user.dir"));
+            } else if (command.equals("cd")) {
+                if (parts.length > 1) {
+                    String dir = parts[1];
+
+                    if (dir.startsWith("/")) {
+                        File file = new File(dir);
+
+                        if (file.exists() && file.isDirectory()) {
+                            System.setProperty("user.dir", file.getAbsolutePath());
+                        } else {
+                            System.out.println("cd: " + dir + ": No such file or directory");
+                        }
+                    }
+                }
             } else {
                 String path = System.getenv("PATH");
                 String[] directories = path.split(File.pathSeparator);
@@ -85,5 +99,7 @@ public class Main {
                 }
             }
         }
+
+        in.close();
     }
 }
