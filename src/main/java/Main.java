@@ -50,6 +50,7 @@ public class Main {
             } else {
                 String path = System.getenv("PATH");
                 String[] directories = path.split(File.pathSeparator);
+
                 File executable = null;
 
                 for (String dir : directories) {
@@ -66,7 +67,7 @@ public class Main {
                 } else {
                     try {
                         List<String> cmd = new ArrayList<>();
-                        cmd.add(executable.getAbsolutePath());
+                        cmd.add(command);
 
                         if (parts.length > 1) {
                             cmd.addAll(Arrays.asList(parts[1].split(" ")));
