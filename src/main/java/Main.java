@@ -151,7 +151,6 @@ public class Main {
         Set<String> builtins = Set.of("echo", "exit", "type", "pwd", "cd", "jobs");
         File cwd = new File(System.getProperty("user.dir"));
         List<Job> activeJobs = new ArrayList<>();
-        int jobCounter = 1;
 
         while (true) {
             activeJobs = reapJobs(activeJobs, null, false);
@@ -389,13 +388,22 @@ public class Main {
 
             Process p = pb.start();
             if (isBackground) {
-                System.out.println("[" + jobCounter + "] " + p.pid());
+                int nextJobId = 1;
+                Set<Integer> assignedIds = new HashSet<>();
+                for (Job j : activeJobs) {
+                    assignedIds.add(j.id);
+                }
+                while (assignedIds.contains(nextJobId)) {
+                    nextJobId++;
+                }
+
+                System.out.println("[" + nextJobId + "] " + p.pid());
                 String backgroundCommandString = input.trim();
                 if (!backgroundCommandString.endsWith("&")) {
                     backgroundCommandString += " &";
                 }
-                activeJobs.add(new Job(jobCounter, p.pid(), backgroundCommandString, "Running", p));
-                jobCounter++;
+                activeJobs.add(new Job(nextJobId, p.pid(), backgroundCommandString, "Running", p));
+                activeJobs.sort(Comparator.comparingInt(j -> j.id));
             } else {
                 p.waitFor();
             }
