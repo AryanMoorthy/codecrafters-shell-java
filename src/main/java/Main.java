@@ -261,6 +261,12 @@ public class Main {
             ProcessBuilder pb = new ProcessBuilder(finalCmd);
             pb.directory(exe.getParentFile()); 
 
+            if (isBackground) {
+                pb.redirectInput(ProcessBuilder.Redirect.PIPE);
+            } else {
+                pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
+            }
+
             if (outFile != null) {
                 File out = new File(outFile);
                 if (out.getParentFile() != null) {
