@@ -94,6 +94,7 @@ public class Main {
 
         Set<String> builtins = Set.of("echo", "exit", "type", "pwd", "cd", "jobs");
         File cwd = new File(System.getProperty("user.dir"));
+        int jobCounter = 1;
 
         while (true) {
             System.out.print("$ ");
@@ -102,6 +103,21 @@ public class Main {
             String input = in.nextLine();
 
             List<String> parts = parse(input);
+            if (parts.isEmpty()) continue;
+
+            boolean isBackground = false;
+            String lastToken = parts.get(parts.size() - 1);
+            if (lastToken.equals("&")) {
+                isBackground = true;
+                parts.remove(parts.size() - 1);
+            } else if (lastToken.endsWith("&")) {
+                isBackground = true;
+                parts.set(parts.size() - 1, lastToken.substring(0, lastToken.length() - 1));
+                if (parts.get(parts.size() - 1).isEmpty()) {
+                    parts.remove(parts.size() - 1);
+                }
+            }
+
             if (parts.isEmpty()) continue;
 
             String outFile = null;
@@ -274,7 +290,12 @@ public class Main {
             }
 
             Process p = pb.start();
-            p.waitFor();
+            if (isBackground) {
+                System.out.println("[" + jobCounter + "] " + p.pid());
+                jobCounter++;
+            } else {
+                p.waitFor();
+            }
         }
     }
 }
