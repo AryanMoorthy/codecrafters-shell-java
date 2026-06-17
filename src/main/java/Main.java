@@ -14,22 +14,29 @@ public class Main {
 
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
+
             if (c == '\'' && !inDouble) {
                 inSingle = !inSingle;
                 continue;
             }
+
             if (c == '"' && !inSingle) {
                 inDouble = !inDouble;
                 continue;
             }
+
             if (inSingle) {
                 cur.append(c);
                 continue;
             }
+
             if (inDouble) {
                 if (escape) {
-                    if (c == '"' || c == '\\') cur.append(c);
-                    else cur.append('\\').append(c);
+                    if (c == '"' || c == '\\') {
+                        cur.append(c);
+                    } else {
+                        cur.append(c);
+                    }
                     escape = false;
                     continue;
                 }
@@ -43,7 +50,6 @@ public class Main {
                 continue;
             }
 
-            // outside quotes
             if (escape) {
                 cur.append(c);
                 escape = false;
@@ -65,8 +71,13 @@ public class Main {
             }
         }
 
-        if (escape) cur.append('\\');
-        if (cur.length() > 0) args.add(cur.toString());
+        if (escape) {
+            cur.append('\\');
+        }
+
+        if (cur.length() > 0) {
+            args.add(cur.toString());
+        }
 
         return args;
     }
