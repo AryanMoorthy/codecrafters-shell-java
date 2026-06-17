@@ -75,9 +75,13 @@ public class Main {
         return args;
     }
 
-    static void write(String s, String file) throws IOException {
+    static void write(String s, String file, boolean append) throws IOException {
         if (file != null) {
-            try (FileOutputStream fos = new FileOutputStream(file)) {
+            File f = new File(file);
+            if (f.getParentFile() != null) {
+                f.getParentFile().mkdirs();
+            }
+            try (FileOutputStream fos = new FileOutputStream(f, append)) {
                 fos.write(s.getBytes());
             }
         } else {
@@ -101,6 +105,7 @@ public class Main {
             if (parts.isEmpty()) continue;
 
             String outFile = null;
+            boolean outAppend = false;
             String errFile = null;
             List<String> cmd = new ArrayList<>();
 
@@ -108,6 +113,11 @@ public class Main {
                 String p = parts.get(i);
                 if (p.equals(">") || p.equals("1>")) {
                     outFile = parts.get(i + 1);
+                    outAppend = false;
+                    i++;
+                } else if (p.equals(">>") || p.equals("1>>")) {
+                    outFile = parts.get(i + 1);
+                    outAppend = true;
                     i++;
                 } else if (p.equals("2>")) {
                     errFile = parts.get(i + 1);
@@ -119,14 +129,12 @@ public class Main {
 
             if (cmd.isEmpty()) continue;
 
-            // FIX: Ensure the stderr redirection file is explicitly initialized/created, 
-            // even if the command runs cleanly without emitting errors.
             if (errFile != null) {
                 File f = new File(errFile);
                 if (f.getParentFile() != null) {
                     f.getParentFile().mkdirs();
                 }
-                new FileOutputStream(f).close(); // Creates or truncates the file to 0 bytes
+                new FileOutputStream(f).close(); 
             }
 
             String command = cmd.get(0);
@@ -140,12 +148,12 @@ public class Main {
                     sb.append(cmd.get(i));
                 }
                 sb.append("\n");
-                write(sb.toString(), outFile);
+                write(sb.toString(), outFile, outAppend);
                 continue;
             }
 
             if (command.equals("pwd")) {
-                write(cwd.getAbsolutePath() + "\n", outFile);
+                write(cwd.getAbsolutePath() + "\n", outFile, outAppend);
                 continue;
             }
 
@@ -171,7 +179,7 @@ public class Main {
                         if (result.isEmpty()) result = arg + ": not found";
                     }
                 }
-                write(result + "\n", outFile);
+                write(result + "\n", outFile, outAppend);
                 continue;
             }
 
@@ -188,10 +196,10 @@ public class Main {
                         if (canon.exists() && canon.isDirectory()) {
                             cwd = canon;
                         } else {
-                            write("cd: " + cmd.get(1) + ": No such file or directory\n", errFile);
+                            write("cd: " + cmd.get(1) + ": No such file or directory\n", errFile, false);
                         }
                     } catch (Exception e) {
-                        write("cd: " + cmd.get(1) + ": No such file or directory\n", errFile);
+                        write("cd: " + cmd.get(1) + ": No such file or directory\n", errFile, false);
                     }
                 }
                 continue;
@@ -210,7 +218,7 @@ public class Main {
             }
 
             if (exe == null) {
-                write(command + ": command not found\n", errFile);
+                write(command + ": command not found\n", errFile, false);
                 continue;
             }
 
@@ -222,7 +230,15 @@ public class Main {
             pb.directory(exe.getParentFile()); 
 
             if (outFile != null) {
-                pb.redirectOutput(new File(outFile));
+                File out = new File(outFile);
+                if (out.getParentFile() != null) {
+                    out.getParentFile().mkdirs();
+                }
+                if (outAppend) {
+                    pb.redirectOutput(ProcessBuilder.Redirect.appendTo(out));
+                } else {
+                    pb.redirectOutput(ProcessBuilder.Redirect.to(out));
+                }
             } else {
                 pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
             }
